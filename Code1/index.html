@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terraform main.tf · AWS</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Poppins (400, 500, 600, 700) y JetBrains Mono (400, 500, 600) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        inst: {
+                            dark: '#004F67',
+                            main: '#00779A',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Regla estricta: sin cursivas en toda la interfaz */
+        * {
+            font-style: normal !important;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+
+        .code-font {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-ligatures: none;
+        }
+
+        /* Resaltado de sintaxis HCL / Terraform fiel a la paleta solicitada */
+        .tok-comment { color: #6e7781; }
+        .tok-keyword { color: #cf222e; font-weight: 500; } /* terraform, provider, data, resource, output */
+        .tok-type    { color: #8250df; font-weight: 500; } /* required_providers, default_tags, aws_ssm_parameter, aws_instance */
+        .tok-prop    { color: #0550ae; } /* aws, source, version, region, tags, Proyecto, Entorno, Responsable, name, ami, instance_type, Name, value, propiedades */
+        .tok-string  { color: #0a3069; } /* cadenas entre comillas */
+        .tok-plain   { color: #24292f; }
+
+        /* Contenedor principal de código */
+        .code-wrapper {
+            background-color: #dce4ea;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 12px 32px -8px rgba(0, 79, 103, 0.10), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+        }
+
+        .code-block {
+            position: relative;
+            border-left: 3px solid transparent;
+            border-radius: 6px;
+            transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+        }
+
+        /* Atenuación sutil de bloques no activos cuando el usuario explora el código */
+        .code-wrapper.has-hover .code-block:not(.is-active) {
+            opacity: 0.60;
+        }
+
+        /* Sombreado activo en tonos institucionales #00779A */
+        .code-block.is-active {
+            background-color: rgba(0, 119, 154, 0.09);
+            border-left-color: #00779A;
+            opacity: 1;
+        }
+
+        /* Tooltip flotante con efecto Glassmorphism */
+        #cursorTooltip {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 50;
+            pointer-events: none;
+            width: max-content;
+            max-width: min(360px, calc(100vw - 24px));
+            background: rgba(255, 255, 255, 0.90);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 119, 154, 0.28);
+            box-shadow: 0 14px 30px -6px rgba(0, 79, 103, 0.18), 0 4px 10px -2px rgba(0, 0, 0, 0.05);
+            border-radius: 14px;
+            padding: 14px 16px;
+            opacity: 0;
+            transform: translate3d(0, 0, 0) scale(0.97);
+            transition: opacity 0.16s ease, transform 0.16s ease;
+            text-align: left;
+        }
+
+        #cursorTooltip.visible {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+        }
+
+        /* Animación flotante sutil para la píldora de instrucción superior */
+        @keyframes gentleFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-3px); }
+        }
+
+        .floating-pill {
+            animation: gentleFloat 3.6s ease-in-out infinite;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(0, 119, 154, 0.25);
+            box-shadow: 0 6px 20px -4px rgba(0, 79, 103, 0.12);
+        }
+
+        /* Barra de desplazamiento limpia para pantallas estrechas */
+        ::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 119, 154, 0.25);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 selection:bg-[#00779A]/20 selection:text-[#004F67]">
+
+    <!-- Contenedor único y centrado con la instrucción flotante en la parte superior -->
+    <main class="w-full max-w-4xl my-auto flex flex-col items-center gap-4 sm:gap-5">
+        <!-- Píldora de instrucción flotante ubicada arriba del bloque de código -->
+        <div class="floating-pill z-40 px-4 py-2 rounded-full flex items-center gap-2.5 text-xs sm:text-[13px] font-medium text-[#004F67] select-none text-center">
+            <span class="w-2 h-2 rounded-full bg-[#00779A] shrink-0"></span>
+            <span>Pase el cursor sobre cada bloque del código para explorar su función</span>
+        </div>
+
+        <div id="codeWrapper" class="code-wrapper w-full rounded-2xl p-3 sm:p-5 md:p-6 overflow-x-auto">
+            <div id="codeBlocksContainer" class="code-font text-[12.5px] sm:text-[13.5px] md:text-[14px] leading-[1.68] min-w-max">
+                <!-- Los 5 bloques lógicos de Terraform se renderizan desde JavaScript -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Tooltip flotante dinámico que sigue el puntero del ratón -->
+    <div id="cursorTooltip" role="tooltip" aria-hidden="true">
+        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span id="tooltipBadge" class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#00779A]/12 text-[#00779A]">
+                Bloque 1 · Configuración base
+            </span>
+            <h3 id="tooltipTitle" class="text-[13.5px] font-semibold text-[#004F67] leading-snug">
+                Título del bloque
+            </h3>
+        </div>
+        <p id="tooltipDescription" class="text-[12.5px] font-normal text-slate-600 leading-relaxed">
+            Explicación detallada del bloque seleccionado.
+        </p>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * DEFINICIÓN DE LOS 5 BLOQUES LÓGICOS DE TERRAFORM (main.tf)
+         * ============================================================================
+         */
+        const codeBlocksData = [
+            {
+                badge: 'Bloque 1 · Configuración base',
+                title: 'Encabezado y restricción del proveedor AWS',
+                description: 'Documenta el ciclo de ejecución (init, plan y apply) y declara en required_providers la dependencia oficial hashicorp/aws exigiendo la versión 5.0 o superior para garantizar compatibilidad de sintaxis y recursos.',
+                spacerAfter: true,
+                lines: [
+                    '<span class="tok-comment"># main.tf · Terraform 1.10 · proveedor hashicorp/aws</span>',
+                    '<span class="tok-comment"># Ejecución: terraform init &amp;&amp; terraform plan &amp;&amp; terraform apply</span>',
+                    '<span class="tok-keyword">terraform</span> <span class="tok-plain">{</span>',
+                    '  <span class="tok-type">required_providers</span> <span class="tok-plain">{</span>',
+                    '    <span class="tok-prop">aws</span> <span class="tok-plain">= {</span>',
+                    '      <span class="tok-prop">source</span>  <span class="tok-plain">=</span> <span class="tok-string">"hashicorp/aws"</span>',
+                    '      <span class="tok-prop">version</span> <span class="tok-plain">=</span> <span class="tok-string">"&gt;= 5.0"</span>',
+                    '    <span class="tok-plain">}</span>',
+                    '  <span class="tok-plain">}</span>',
+                    '<span class="tok-plain">}</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 2 · Proveedor y gobernanza',
+                title: 'Región y etiquetas predeterminadas (default_tags)',
+                description: 'Configura la región us-east-1 para el despliegue en AWS y establece mediante default_tags que todo recurso creado herede automáticamente las etiquetas corporativas Proyecto, Entorno y Responsable.',
+                spacerAfter: true,
+                lines: [
+                    '<span class="tok-keyword">provider</span> <span class="tok-string">"aws"</span> <span class="tok-plain">{</span>',
+                    '  <span class="tok-prop">region</span> <span class="tok-plain">=</span> <span class="tok-string">"us-east-1"</span>',
+                    '',
+                    '  <span class="tok-comment"># Toda etiqueta definida aquí se aplica a cada recurso del proveedor</span>',
+                    '  <span class="tok-type">default_tags</span> <span class="tok-plain">{</span>',
+                    '    <span class="tok-prop">tags</span> <span class="tok-plain">= {</span>',
+                    '      <span class="tok-prop">Proyecto</span>     <span class="tok-plain">=</span> <span class="tok-string">"cloud-computing-u1"</span>',
+                    '      <span class="tok-prop">Entorno</span>      <span class="tok-plain">=</span> <span class="tok-string">"desarrollo"</span>',
+                    '      <span class="tok-prop">Responsable</span>  <span class="tok-plain">=</span> <span class="tok-string">"equipo-plataforma"</span>',
+                    '    <span class="tok-plain">}</span>',
+                    '  <span class="tok-plain">}</span>',
+                    '<span class="tok-plain">}</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 3 · Fuente de datos',
+                title: 'Consulta dinámica de la AMI de Amazon Linux 2023',
+                description: 'Emplea un bloque data sobre aws_ssm_parameter para leer desde AWS Systems Manager el identificador actualizado de la imagen Amazon Linux 2023 (x86_64), evitando codificar identificadores AMI estáticos.',
+                spacerAfter: true,
+                lines: [
+                    '<span class="tok-comment"># AWS publica aquí el identificador de la imagen más reciente de Amazon Linux 2023</span>',
+                    '<span class="tok-keyword">data</span> <span class="tok-string">"aws_ssm_parameter"</span> <span class="tok-string">"al2023"</span> <span class="tok-plain">{</span>',
+                    '  <span class="tok-prop">name</span> <span class="tok-plain">=</span> <span class="tok-string">"/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"</span>',
+                    '<span class="tok-plain">}</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 4 · Recurso gestionado',
+                title: 'Aprovisionamiento de la instancia EC2',
+                description: 'Define de forma declarativa el recurso aws_instance denominado servidor_aplicacion con tamaño t3.small, vinculando el atributo value del parámetro SSM anterior y asignando su etiqueta identificadora Name.',
+                spacerAfter: true,
+                lines: [
+                    '<span class="tok-keyword">resource</span> <span class="tok-string">"aws_instance"</span> <span class="tok-string">"servidor_aplicacion"</span> <span class="tok-plain">{</span>',
+                    '  <span class="tok-prop">ami</span>           <span class="tok-plain">=</span> <span class="tok-keyword">data</span><span class="tok-plain">.</span><span class="tok-type">aws_ssm_parameter</span><span class="tok-plain">.</span><span class="tok-prop">al2023</span><span class="tok-plain">.</span><span class="tok-prop">value</span>',
+                    '  <span class="tok-prop">instance_type</span> <span class="tok-plain">=</span> <span class="tok-string">"t3.small"</span>',
+                    '',
+                    '  <span class="tok-prop">tags</span> <span class="tok-plain">= {</span>',
+                    '    <span class="tok-prop">Name</span> <span class="tok-plain">=</span> <span class="tok-string">"servidor-aplicacion-u1"</span>',
+                    '  <span class="tok-plain">}</span>',
+                    '<span class="tok-plain">}</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 5 · Salida de infraestructura',
+                title: 'Exposición de la dirección IP pública',
+                description: 'Declara el bloque output ip_publica para mostrar en la consola y exportar al estado de Terraform la dirección IPv4 pública asignada dinámicamente a la instancia una vez ejecutado terraform apply.',
+                spacerAfter: false,
+                lines: [
+                    '<span class="tok-keyword">output</span> <span class="tok-string">"ip_publica"</span> <span class="tok-plain">{</span>',
+                    '  <span class="tok-prop">value</span> <span class="tok-plain">=</span> <span class="tok-type">aws_instance</span><span class="tok-plain">.</span><span class="tok-prop">servidor_aplicacion</span><span class="tok-plain">.</span><span class="tok-prop">public_ip</span>',
+                    '<span class="tok-plain">}</span>'
+                ]
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * RENDERIZADO E INTERACCIÓN CON EL CURSOR
+         * ============================================================================
+         */
+        const codeWrapper = document.getElementById('codeWrapper');
+        const blocksContainer = document.getElementById('codeBlocksContainer');
+        const tooltip = document.getElementById('cursorTooltip');
+        const tooltipBadge = document.getElementById('tooltipBadge');
+        const tooltipTitle = document.getElementById('tooltipTitle');
+        const tooltipDescription = document.getElementById('tooltipDescription');
+
+        let activeBlockElement = null;
+
+        function renderCodeBlocks() {
+            blocksContainer.innerHTML = '';
+
+            codeBlocksData.forEach((block, index) => {
+                // Contenedor del bloque interactivo
+                const blockEl = document.createElement('div');
+                blockEl.className = 'code-block px-3 py-1.5 cursor-default';
+                blockEl.dataset.index = index;
+
+                // Líneas internas del bloque
+                block.lines.forEach(lineHtml => {
+                    const pre = document.createElement('pre');
+                    pre.className = 'm-0 whitespace-pre font-inherit min-h-[1.68em]';
+                    pre.innerHTML = lineHtml;
+                    blockEl.appendChild(pre);
+                });
+
+                // Eventos de puntero para sombreado y actualización del tooltip
+                blockEl.addEventListener('pointerenter', (e) => {
+                    activateBlock(blockEl, block);
+                    if (e.pointerType === 'mouse') {
+                        positionTooltip(e.clientX, e.clientY);
+                    }
+                });
+
+                blockEl.addEventListener('pointermove', (e) => {
+                    if (e.pointerType === 'mouse') {
+                        positionTooltip(e.clientX, e.clientY);
+                    }
+                });
+
+                // Soporte táctil/clic para dispositivos móviles o tablets
+                blockEl.addEventListener('click', (e) => {
+                    activateBlock(blockEl, block);
+                    const rect = blockEl.getBoundingClientRect();
+                    const x = e.clientX || (rect.left + rect.width / 2);
+                    const y = e.clientY || (rect.top + rect.height / 2);
+                    positionTooltip(x, y);
+                });
+
+                blocksContainer.appendChild(blockEl);
+
+                // Espacio en blanco exacto entre bloques tal como en el código original
+                if (block.spacerAfter) {
+                    const spacer = document.createElement('div');
+                    spacer.className = 'h-[1.68em] select-none';
+                    spacer.setAttribute('aria-hidden', 'true');
+                    blocksContainer.appendChild(spacer);
+                }
+            });
+        }
+
+        function activateBlock(element, blockData) {
+            if (activeBlockElement && activeBlockElement !== element) {
+                activeBlockElement.classList.remove('is-active');
+            }
+            activeBlockElement = element;
+            element.classList.add('is-active');
+            codeWrapper.classList.add('has-hover');
+
+            tooltipBadge.textContent = blockData.badge;
+            tooltipTitle.textContent = blockData.title;
+            tooltipDescription.textContent = blockData.description;
+            tooltip.classList.add('visible');
+            tooltip.setAttribute('aria-hidden', 'false');
+        }
+
+        function deactivateAllBlocks() {
+            if (activeBlockElement) {
+                activeBlockElement.classList.remove('is-active');
+                activeBlockElement = null;
+            }
+            codeWrapper.classList.remove('has-hover');
+            tooltip.classList.remove('visible');
+            tooltip.setAttribute('aria-hidden', 'true');
+        }
+
+        /**
+         * Calcula la posición óptima del tooltip respecto al cursor,
+         * garantizando que nunca se desborde por ninguno de los 4 bordes de la ventana.
+         */
+        function positionTooltip(clientX, clientY) {
+            const offset = 18;
+            const margin = 12;
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+
+            // Medir dimensiones actuales del tooltip
+            const tipRect = tooltip.getBoundingClientRect();
+            const tipWidth = tipRect.width || 340;
+            const tipHeight = tipRect.height || 130;
+
+            // Posición horizontal preferida: a la derecha del cursor
+            let left = clientX + offset;
+            if (left + tipWidth + margin > viewportWidth) {
+                left = clientX - tipWidth - offset;
+            }
+            left = Math.max(margin, Math.min(left, viewportWidth - tipWidth - margin));
+
+            // Posición vertical preferida: ligeramente debajo del cursor
+            let top = clientY + offset;
+            if (top + tipHeight + margin > viewportHeight) {
+                top = clientY - tipHeight - offset;
+            }
+            top = Math.max(margin, Math.min(top, viewportHeight - tipHeight - margin));
+
+            tooltip.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+        }
+
+        // Ocultar tooltip y restaurar opacidad al salir del área del código
+        blocksContainer.addEventListener('pointerleave', (e) => {
+            if (e.pointerType === 'mouse') {
+                deactivateAllBlocks();
+            }
+        });
+
+        // Ocultar tooltip al tocar fuera en pantallas táctiles
+        document.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'mouse' && !blocksContainer.contains(e.target)) {
+                deactivateAllBlocks();
+            }
+        });
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', renderCodeBlocks);
+    </script>
+</body>
+</html>
