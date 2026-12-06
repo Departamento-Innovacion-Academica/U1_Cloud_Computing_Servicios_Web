@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>prueba-carga-pedidos.js · k6 1.x</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Poppins (400, 500, 600, 700) y JetBrains Mono (400, 500, 600) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        inst: {
+                            dark: '#004F67',
+                            main: '#00779A',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Regla estricta: sin cursivas en toda la interfaz */
+        * {
+            font-style: normal !important;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+
+        .code-font {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-ligatures: none;
+        }
+
+        /* Resaltado de sintaxis JavaScript / k6 fiel a la paleta clara */
+        .tok-comment { color: #6e7781; }
+        .tok-keyword { color: #cf222e; font-weight: 500; } /* import, from, const, export, default, function */
+        .tok-func    { color: #8250df; font-weight: 500; } /* check, sleep, get, json */
+        .tok-prop    { color: #0550ae; } /* vus, duration, thresholds, status, números */
+        .tok-string  { color: #0a3069; } /* cadenas y plantillas literales */
+        .tok-plain   { color: #24292f; }
+
+        /* Contenedor principal de código */
+        .code-wrapper {
+            background-color: #dce4ea;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 12px 32px -8px rgba(0, 79, 103, 0.10), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+        }
+
+        .code-block {
+            position: relative;
+            border-left: 3px solid transparent;
+            border-radius: 6px;
+            transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+        }
+
+        /* Atenuación sutil de bloques no activos cuando el usuario explora el código */
+        .code-wrapper.has-hover .code-block:not(.is-active) {
+            opacity: 0.60;
+        }
+
+        /* Sombreado activo en tonos institucionales #00779A */
+        .code-block.is-active {
+            background-color: rgba(0, 119, 154, 0.09);
+            border-left-color: #00779A;
+            opacity: 1;
+        }
+
+        /* Tooltip flotante con efecto Glassmorphism */
+        #cursorTooltip {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 50;
+            pointer-events: none;
+            width: max-content;
+            max-width: min(360px, calc(100vw - 24px));
+            background: rgba(255, 255, 255, 0.90);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 119, 154, 0.28);
+            box-shadow: 0 14px 30px -6px rgba(0, 79, 103, 0.18), 0 4px 10px -2px rgba(0, 0, 0, 0.05);
+            border-radius: 14px;
+            padding: 14px 16px;
+            opacity: 0;
+            transform: translate3d(0, 0, 0) scale(0.97);
+            transition: opacity 0.16s ease, transform 0.16s ease;
+            text-align: left;
+        }
+
+        #cursorTooltip.visible {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+        }
+
+        /* Animación flotante sutil para la píldora de instrucción superior */
+        @keyframes gentleFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-3px); }
+        }
+
+        .floating-pill {
+            animation: gentleFloat 3.6s ease-in-out infinite;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(0, 119, 154, 0.25);
+            box-shadow: 0 6px 20px -4px rgba(0, 79, 103, 0.12);
+        }
+
+        /* Barra de desplazamiento limpia para pantallas estrechas */
+        ::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 119, 154, 0.25);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 md:p-10 selection:bg-[#00779A]/20 selection:text-[#004F67]">
+
+    <!-- Contenedor único y centrado con la instrucción flotante en la parte superior -->
+    <main class="w-full max-w-4xl my-auto flex flex-col items-center gap-4 sm:gap-5">
+        <!-- Píldora de instrucción flotante ubicada arriba del bloque de código -->
+        <div class="floating-pill z-40 px-4 py-2 rounded-full flex items-center gap-2.5 text-xs sm:text-[13px] font-medium text-[#004F67] select-none text-center">
+            <span class="w-2 h-2 rounded-full bg-[#00779A] shrink-0"></span>
+            <span>Pase el cursor sobre cada bloque del código para explorar su función</span>
+        </div>
+
+        <div id="codeWrapper" class="code-wrapper w-full rounded-2xl p-3 sm:p-5 md:p-6 overflow-x-auto">
+            <div id="codeBlocksContainer" class="code-font text-[12.5px] sm:text-[13.5px] md:text-[14px] leading-[1.68] min-w-max">
+                <!-- Los bloques lógicos de k6 se renderizan desde JavaScript -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Tooltip flotante dinámico que sigue el puntero del ratón -->
+    <div id="cursorTooltip" role="tooltip" aria-hidden="true">
+        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span id="tooltipBadge" class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#00779A]/12 text-[#00779A]">
+                Bloque 1 · Configuración base
+            </span>
+            <h3 id="tooltipTitle" class="text-[13.5px] font-semibold text-[#004F67] leading-snug">
+                Título del bloque
+            </h3>
+        </div>
+        <p id="tooltipDescription" class="text-[12.5px] font-normal text-slate-600 leading-relaxed">
+            Explicación detallada del bloque seleccionado.
+        </p>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * DEFINICIÓN DE LOS 6 BLOQUES LÓGICOS DE k6 (prueba-carga-pedidos.js)
+         * ============================================================================
+         */
+        const codeBlocksData = [
+            {
+                badge: 'Bloque 1 · Módulos k6',
+                title: 'Encabezado e importaciones de módulos k6',
+                description: 'Documenta el comando de ejecución CLI e importa las API nativas de k6: el cliente HTTP (k6/http) para realizar solicitudes y las utilidades check y sleep (k6) para aserciones y control de ritmo.',
+                spacerAfter: true,
+                lines: [
+                    '<span class="tok-comment">// prueba-carga-pedidos.js · k6 1.x</span>',
+                    '<span class="tok-comment">// Ejecución: k6 run -e BASE_URL=http://localhost:5000 prueba-carga-pedidos.js</span>',
+                    '<span class="tok-keyword">import</span> <span class="tok-plain">http</span> <span class="tok-keyword">from</span> <span class="tok-string">"k6/http"</span><span class="tok-plain">;</span>',
+                    '<span class="tok-keyword">import</span> <span class="tok-plain">{ check, sleep }</span> <span class="tok-keyword">from</span> <span class="tok-string">"k6"</span><span class="tok-plain">;</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 2 · Entorno',
+                title: 'Configuración parametrizada de URL base con __ENV',
+                description: 'Lee la variable de entorno BASE_URL inyectada desde la línea de comandos mediante __ENV; si no se especifica, asigna http://localhost:5000 como dirección predeterminada usando el operador de coalescencia nula (??).',
+                spacerAfter: true,
+                lines: [
+                    '<span class="tok-keyword">const</span> <span class="tok-plain">BASE_URL = __ENV.BASE_URL ??</span> <span class="tok-string">"http://localhost:5000"</span><span class="tok-plain">;</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 3 · Carga y SLO',
+                title: 'Opciones de carga y umbrales SLO en export const options',
+                description: 'Define el perfil de ejecución con 50 usuarios virtuales concurrentes (vus) durante 30 segundos y establece los umbrales de nivel de servicio (thresholds): latencia p(95) inferior a 300 ms y tasa de fallos menor al 1 %.',
+                spacerAfter: true,
+                lines: [
+                    '<span class="tok-keyword">export const</span> <span class="tok-plain">options = {</span>',
+                    '  <span class="tok-prop">vus</span><span class="tok-plain">:</span> <span class="tok-prop">50</span><span class="tok-plain">,</span>',
+                    '  <span class="tok-prop">duration</span><span class="tok-plain">:</span> <span class="tok-string">"30s"</span><span class="tok-plain">,</span>',
+                    '  <span class="tok-prop">thresholds</span><span class="tok-plain">: {</span>',
+                    '    <span class="tok-prop">http_req_duration</span><span class="tok-plain">: [</span><span class="tok-string">"p(95)&lt;300"</span><span class="tok-plain">],</span> <span class="tok-comment">// 95 % de las respuestas en menos de 300 ms</span>',
+                    '    <span class="tok-prop">http_req_failed</span><span class="tok-plain">:   [</span><span class="tok-string">"rate&lt;0.01"</span><span class="tok-plain">],</span> <span class="tok-comment">// menos del 1 % de peticiones fallidas</span>',
+                    '  <span class="tok-plain">},</span>',
+                    '<span class="tok-plain">};</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 4 · Iteración VU',
+                title: 'Función principal y petición HTTP GET por usuario virtual',
+                description: 'Declara la función por defecto (export default function) que cada usuario virtual ejecuta en bucle continuo, enviando una solicitud HTTP GET síncrona al endpoint /pedidos/482 y capturando su respuesta.',
+                spacerAfter: true,
+                lines: [
+                    '<span class="tok-keyword">export default function</span> <span class="tok-plain">() {</span>',
+                    '  <span class="tok-keyword">const</span> <span class="tok-plain">respuesta = http.</span><span class="tok-func">get</span><span class="tok-plain">(</span><span class="tok-string">`${BASE_URL}/pedidos/482`</span><span class="tok-plain">);</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 5 · Validación',
+                title: 'Aserciones de respuesta con check()',
+                description: 'Verifica sin detener la ejecución que el servidor responda con código de estado HTTP 200 y que el cuerpo JSON contenga la propiedad estado definida, registrando las métricas de cumplimiento en el reporte final.',
+                spacerAfter: true,
+                lines: [
+                    '  <span class="tok-func">check</span><span class="tok-plain">(respuesta, {</span>',
+                    '    <span class="tok-string">"responde 200"</span><span class="tok-plain">:      (r) =&gt; r.</span><span class="tok-prop">status</span> <span class="tok-plain">===</span> <span class="tok-prop">200</span><span class="tok-plain">,</span>',
+                    '    <span class="tok-string">"incluye el estado"</span><span class="tok-plain">: (r) =&gt; r.</span><span class="tok-func">json</span><span class="tok-plain">(</span><span class="tok-string">"estado"</span><span class="tok-plain">) !==</span> <span class="tok-prop">undefined</span><span class="tok-plain">,</span>',
+                    '  <span class="tok-plain">});</span>'
+                ]
+            },
+            {
+                badge: 'Bloque 6 · Ritmo de prueba',
+                title: 'Ritmo de ejecución y simulación realista con sleep(1)',
+                description: 'Introduce una pausa de 1 segundo (think time) al finalizar cada iteración del usuario virtual para emular el comportamiento real de un cliente humano y evitar saturar artificialmente el servidor.',
+                spacerAfter: false,
+                lines: [
+                    '  <span class="tok-func">sleep</span><span class="tok-plain">(</span><span class="tok-prop">1</span><span class="tok-plain">);</span> <span class="tok-comment">// pausa entre peticiones de cada usuario virtual, como un cliente real</span>',
+                    '<span class="tok-plain">}</span>'
+                ]
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * RENDERIZADO E INTERACCIÓN CON EL CURSOR
+         * ============================================================================
+         */
+        const codeWrapper = document.getElementById('codeWrapper');
+        const blocksContainer = document.getElementById('codeBlocksContainer');
+        const tooltip = document.getElementById('cursorTooltip');
+        const tooltipBadge = document.getElementById('tooltipBadge');
+        const tooltipTitle = document.getElementById('tooltipTitle');
+        const tooltipDescription = document.getElementById('tooltipDescription');
+
+        let activeBlockElement = null;
+
+        function renderCodeBlocks() {
+            blocksContainer.innerHTML = '';
+
+            codeBlocksData.forEach((block, index) => {
+                // Contenedor del bloque interactivo
+                const blockEl = document.createElement('div');
+                blockEl.className = 'code-block px-3 py-1.5 cursor-default';
+                blockEl.dataset.block = index + 1;
+
+                // Líneas internas del bloque
+                block.lines.forEach(lineHtml => {
+                    const pre = document.createElement('pre');
+                    pre.className = 'm-0 whitespace-pre font-inherit min-h-[1.68em]';
+                    pre.innerHTML = lineHtml;
+                    blockEl.appendChild(pre);
+                });
+
+                // Eventos de puntero para sombreado y actualización del tooltip
+                blockEl.addEventListener('pointerenter', (e) => {
+                    activateBlock(blockEl, block);
+                    if (e.pointerType === 'mouse') {
+                        positionTooltip(e.clientX, e.clientY);
+                    }
+                });
+
+                blockEl.addEventListener('pointermove', (e) => {
+                    if (e.pointerType === 'mouse') {
+                        positionTooltip(e.clientX, e.clientY);
+                    }
+                });
+
+                // Soporte táctil/clic para dispositivos móviles o tablets
+                blockEl.addEventListener('click', (e) => {
+                    activateBlock(blockEl, block);
+                    const rect = blockEl.getBoundingClientRect();
+                    const x = e.clientX || (rect.left + rect.width / 2);
+                    const y = e.clientY || (rect.top + rect.height / 2);
+                    positionTooltip(x, y);
+                });
+
+                blocksContainer.appendChild(blockEl);
+
+                // Espacio en blanco exacto entre bloques tal como en el código original
+                if (block.spacerAfter) {
+                    const spacer = document.createElement('div');
+                    spacer.className = 'h-[1.68em] select-none';
+                    spacer.setAttribute('aria-hidden', 'true');
+                    blocksContainer.appendChild(spacer);
+                }
+            });
+        }
+
+        function activateBlock(element, blockData) {
+            if (activeBlockElement && activeBlockElement !== element) {
+                activeBlockElement.classList.remove('is-active');
+            }
+            activeBlockElement = element;
+            element.classList.add('is-active');
+            codeWrapper.classList.add('has-hover');
+
+            tooltipBadge.textContent = blockData.badge;
+            tooltipTitle.textContent = blockData.title;
+            tooltipDescription.textContent = blockData.description;
+            tooltip.classList.add('visible');
+            tooltip.setAttribute('aria-hidden', 'false');
+        }
+
+        function deactivateAllBlocks() {
+            if (activeBlockElement) {
+                activeBlockElement.classList.remove('is-active');
+                activeBlockElement = null;
+            }
+            codeWrapper.classList.remove('has-hover');
+            tooltip.classList.remove('visible');
+            tooltip.setAttribute('aria-hidden', 'true');
+        }
+
+        /**
+         * Calcula la posición óptima del tooltip respecto al cursor,
+         * garantizando que nunca se desborde por ninguno de los 4 bordes de la ventana.
+         */
+        function positionTooltip(clientX, clientY) {
+            const offset = 18;
+            const margin = 12;
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+
+            // Medir dimensiones actuales del tooltip
+            const tipRect = tooltip.getBoundingClientRect();
+            const tipWidth = tipRect.width || 340;
+            const tipHeight = tipRect.height || 130;
+
+            // Posición horizontal preferida: a la derecha del cursor
+            let left = clientX + offset;
+            if (left + tipWidth + margin > viewportWidth) {
+                left = clientX - tipWidth - offset;
+            }
+            left = Math.max(margin, Math.min(left, viewportWidth - tipWidth - margin));
+
+            // Posición vertical preferida: ligeramente debajo del cursor
+            let top = clientY + offset;
+            if (top + tipHeight + margin > viewportHeight) {
+                top = clientY - tipHeight - offset;
+            }
+            top = Math.max(margin, Math.min(top, viewportHeight - tipHeight - margin));
+
+            tooltip.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+        }
+
+        // Ocultar tooltip y restaurar opacidad al salir del área del código
+        blocksContainer.addEventListener('pointerleave', (e) => {
+            if (e.pointerType === 'mouse') {
+                deactivateAllBlocks();
+            }
+        });
+
+        // Ocultar tooltip al tocar fuera en pantallas táctiles
+        document.addEventListener('pointerdown', (e) => {
+            if (e.pointerType !== 'mouse' && !blocksContainer.contains(e.target)) {
+                deactivateAllBlocks();
+            }
+        });
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', renderCodeBlocks);
+    </script>
+</body>
+</html>
